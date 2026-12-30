@@ -1,0 +1,279 @@
+{
+  "entities": {
+    "CampusUser": {
+      "title": "CampusUser",
+      "description": "Authorized campus user profile and RBAC role record. Email is PII and restricted to owner or admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["student", "staff", "admin"] },
+        "department": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email", "role", "createdAt"]
+    },
+    "CampusReport": {
+      "title": "CampusReport",
+      "description": "Student-submitted campus infrastructure issue report with AI triage metadata and weighted risk score.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterName": { "type": "string", "maxLength": 100 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Water Leakage",
+            "Waste Overflow",
+            "Pathway Damage",
+            "Blocked Emergency Exit",
+            "Infrastructure Damage",
+            "Electrical Fixture Damage",
+            "Other"
+          ]
+        },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 300000 },
+        "building": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "floor": { "type": "string", "maxLength": 60 },
+        "locationName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "campusId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "suggestedPriority": { "type": "string", "enum": ["Low", "Medium", "High", "Critical"] },
+        "finalPriority": { "type": "string", "enum": ["Low", "Medium", "High", "Critical"] },
+        "riskAssessment": { "type": "object" },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Submitted",
+            "Under Review",
+            "Assigned",
+            "In Progress",
+            "Pending Verification",
+            "Verified & Resolved",
+            "Reopened",
+            "More Evidence Required"
+          ]
+        },
+        "assignedTo": { "type": "string", "maxLength": 128 },
+        "assignedStaffName": { "type": "string", "maxLength": 100 },
+        "linkedDuplicateId": { "type": "string", "maxLength": 64 },
+        "aiAnalysis": { "type": "object" },
+        "isSampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "reportId",
+        "reportedBy",
+        "reporterName",
+        "category",
+        "description",
+        "imageUrl",
+        "building",
+        "floor",
+        "locationName",
+        "campusId",
+        "latitude",
+        "longitude",
+        "suggestedPriority",
+        "finalPriority",
+        "riskAssessment",
+        "status",
+        "isSampleData",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AssignmentRecord": {
+      "title": "AssignmentRecord",
+      "description": "Maintenance staff assignment record linking a report to an assignee.",
+      "type": "object",
+      "properties": {
+        "assignmentId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignedTo": { "type": "string", "maxLength": 128 },
+        "assignedBy": { "type": "string", "maxLength": 128 },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Assigned",
+            "In Progress",
+            "Pending Verification",
+            "Verified & Resolved",
+            "Reopened",
+            "More Evidence Required"
+          ]
+        },
+        "assignedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["assignmentId", "reportId", "assignedTo", "assignedBy", "status", "assignedAt"]
+    },
+    "RepairEvidence": {
+      "title": "RepairEvidence",
+      "description": "Before-and-after repair evidence photos and administrator verification outcome.",
+      "type": "object",
+      "properties": {
+        "evidenceId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportedBy": { "type": "string", "maxLength": 128 },
+        "beforeImage": { "type": "string", "maxLength": 300000 },
+        "afterImage": { "type": "string", "maxLength": 300000 },
+        "repairNotes": { "type": "string", "maxLength": 1000 },
+        "uploadedBy": { "type": "string", "maxLength": 100 },
+        "uploadedByUid": { "type": "string", "maxLength": 128 },
+        "uploadedAt": { "type": "string", "format": "date-time" },
+        "verifiedBy": { "type": "string", "maxLength": 100 },
+        "verifiedAt": { "type": "string", "format": "date-time" },
+        "verificationOutcome": {
+          "type": "string",
+          "enum": ["Verified & Resolved", "Rejected & Reopened", "More Evidence Required"]
+        },
+        "verificationNotes": { "type": "string", "maxLength": 600 }
+      },
+      "required": [
+        "evidenceId",
+        "reportId",
+        "reportedBy",
+        "beforeImage",
+        "afterImage",
+        "repairNotes",
+        "uploadedBy",
+        "uploadedByUid",
+        "uploadedAt"
+      ]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Targeted in-app notification for a specific user.",
+      "type": "object",
+      "properties": {
+        "notificationId": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "audience": { "type": "string", "enum": ["student", "staff", "admin", "all"] },
+        "title": { "type": "string", "maxLength": 140 },
+        "message": { "type": "string", "maxLength": 500 },
+        "reportId": { "type": "string", "maxLength": 64 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["notificationId", "userId", "audience", "title", "message", "read", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable audit log entry for campus maintenance actions.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "maxLength": 300 },
+        "performedBy": { "type": "string", "maxLength": 100 },
+        "performedByUid": { "type": "string", "maxLength": 128 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "reportId", "action", "performedBy", "performedByUid", "timestamp"]
+    },
+    "CampusConfig": {
+      "title": "CampusConfig",
+      "description": "Official campus map center configuration for Jain College of Engineering, Belagavi.",
+      "type": "object",
+      "properties": {
+        "campusId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campusName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "address": { "type": "string", "maxLength": 300 },
+        "centerLat": { "type": "number" },
+        "centerLng": { "type": "number" },
+        "zoom": { "type": "number" },
+        "isSampleLocation": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["campusName", "centerLat", "centerLng", "zoom", "isSampleLocation", "updatedAt"]
+    },
+    "CampusLandmark": {
+      "title": "CampusLandmark",
+      "description": "Administrator-verified campus building or landmark location with real coordinates.",
+      "type": "object",
+      "properties": {
+        "landmarkId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campusId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "type": {
+          "type": "string",
+          "enum": [
+            "Academic Building",
+            "Department",
+            "Library",
+            "Laboratory",
+            "Hostel",
+            "Gate / Entrance",
+            "Facility",
+            "Ground / Sports",
+            "Parking",
+            "Road / Pathway",
+            "Other"
+          ]
+        },
+        "notes": { "type": "string", "maxLength": 300 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "outline": {
+          "type": "array",
+          "description": "Optional building outline polygon vertices (3 to 40 {lat, lng} points)."
+        },
+        "verifiedBy": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "verifiedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "landmarkId",
+        "campusId",
+        "name",
+        "type",
+        "latitude",
+        "longitude",
+        "verifiedBy",
+        "verifiedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/CampusUser" },
+      "description": "User profiles containing email PII and assigned RBAC role."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/CampusReport" },
+      "description": "Campus infrastructure reports submitted by students."
+    },
+    "/assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/AssignmentRecord" },
+      "description": "Work order assignments managed by administrators and assigned staff."
+    },
+    "/evidence/{evidenceId}": {
+      "schema": { "$ref": "#/entities/RepairEvidence" },
+      "description": "Before-and-after repair evidence and admin verification outcome."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "User-scoped notifications."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Append-only audit trail."
+    },
+    "/campusConfig/{configId}": {
+      "schema": { "$ref": "#/entities/CampusConfig" },
+      "description": "Global campus coordinates configuration document."
+    },
+    "/campusLandmarks/{landmarkId}": {
+      "schema": { "$ref": "#/entities/CampusLandmark" },
+      "description": "Administrator-verified campus building and landmark coordinates."
+    }
+  }
+}

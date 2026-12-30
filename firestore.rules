@@ -1,0 +1,427 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isOwner(uid) { return isSignedIn() && request.auth.uid == uid; }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'kaverib847@gmail.com';
+    }
+
+    function hasRole(roleName) {
+      return isVerified()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == roleName;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || hasRole('admin');
+    }
+
+    function isStaff() {
+      return isAdmin() || hasRole('staff');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidCategory(cat) {
+      return cat is string && cat in [
+        'Water Leakage',
+        'Waste Overflow',
+        'Pathway Damage',
+        'Blocked Emergency Exit',
+        'Infrastructure Damage',
+        'Electrical Fixture Damage',
+        'Other'
+      ];
+    }
+
+    function isValidLandmarkType(t) {
+      return t is string && t in [
+        'Academic Building',
+        'Department',
+        'Library',
+        'Laboratory',
+        'Hostel',
+        'Gate / Entrance',
+        'Facility',
+        'Ground / Sports',
+        'Parking',
+        'Road / Pathway',
+        'Other'
+      ];
+    }
+
+    function isValidPriority(p) {
+      return p is string && p in ['Low', 'Medium', 'High', 'Critical'];
+    }
+
+    function isValidStatus(s) {
+      return s is string && s in [
+        'Submitted',
+        'Under Review',
+        'Assigned',
+        'In Progress',
+        'Pending Verification',
+        'Verified & Resolved',
+        'Reopened',
+        'More Evidence Required'
+      ];
+    }
+
+    function isValidUser(data, uid) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'name', 'email', 'role', 'department', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role is string && data.role in ['student', 'staff', 'admin']
+        && (!('department' in data) || (data.department is string && data.department.size() <= 100))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRiskAssessment(ra) {
+      return ra is map
+        && ra.keys().hasAll(['inputs', 'score', 'priority', 'explanation', 'recommendedAttention'])
+        && ra.keys().hasOnly(['inputs', 'score', 'priority', 'explanation', 'recommendedAttention', 'overriddenByAdmin'])
+        && ra.inputs is map
+        && ra.score is number && ra.score >= 0 && ra.score <= 100
+        && isValidPriority(ra.priority)
+        && ra.explanation is string && ra.explanation.size() <= 500
+        && ra.recommendedAttention is string && ra.recommendedAttention.size() <= 300
+        && (!('overriddenByAdmin' in ra) || ra.overriddenByAdmin is bool);
+    }
+
+    function isValidAiAnalysis(ai) {
+      return ai is map
+        && ai.keys().hasAll(['detectedIssue', 'category', 'description', 'confidence', 'suggestedPriority', 'humanReviewRequired'])
+        && ai.keys().hasOnly(['detectedIssue', 'category', 'description', 'confidence', 'uncertaintyLevel', 'suggestedPriority', 'priorityReasoning', 'suggestedSeverity', 'suggestedExposure', 'humanReviewRequired', 'visibilityNote'])
+        && ai.detectedIssue is string && ai.detectedIssue.size() <= 140
+        && isValidCategory(ai.category)
+        && ai.description is string && ai.description.size() <= 500
+        && ai.confidence is number && ai.confidence >= 0 && ai.confidence <= 1
+        && (!('uncertaintyLevel' in ai) || ai.uncertaintyLevel in ['Low', 'Moderate', 'High'])
+        && isValidPriority(ai.suggestedPriority)
+        && (!('priorityReasoning' in ai) || (ai.priorityReasoning is string && ai.priorityReasoning.size() <= 240))
+        && ai.humanReviewRequired == true
+        && (!('suggestedSeverity' in ai) || (ai.suggestedSeverity is number && ai.suggestedSeverity >= 0 && ai.suggestedSeverity <= 100))
+        && (!('suggestedExposure' in ai) || (ai.suggestedExposure is number && ai.suggestedExposure >= 0 && ai.suggestedExposure <= 100))
+        && (!('visibilityNote' in ai) || (ai.visibilityNote is string && ai.visibilityNote.size() <= 240));
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll([
+          'reportId', 'reportedBy', 'reporterName', 'category', 'description',
+          'imageUrl', 'building', 'floor', 'locationName', 'latitude', 'longitude',
+          'suggestedPriority', 'finalPriority', 'riskAssessment', 'status',
+          'isSampleData', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reportId', 'reportedBy', 'reporterName', 'category', 'description',
+          'imageUrl', 'building', 'floor', 'locationName', 'campusId', 'latitude', 'longitude',
+          'suggestedPriority', 'finalPriority', 'riskAssessment', 'status',
+          'assignedTo', 'assignedStaffName', 'linkedDuplicateId', 'aiAnalysis',
+          'isSampleData', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.reportId)
+        && isValidId(data.reportedBy)
+        && data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 100
+        && isValidCategory(data.category)
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 1000
+        && data.imageUrl is string && data.imageUrl.size() <= 300000
+        && data.building is string && data.building.size() >= 1 && data.building.size() <= 120
+        && data.floor is string && data.floor.size() <= 60
+        && data.locationName is string && data.locationName.size() >= 1 && data.locationName.size() <= 120
+        && (!('campusId' in data) || (isValidId(data.campusId) && data.campusId.size() <= 64))
+        && data.latitude is number && data.latitude >= -90 && data.latitude <= 90
+        && data.longitude is number && data.longitude >= -180 && data.longitude <= 180
+        && isValidPriority(data.suggestedPriority)
+        && isValidPriority(data.finalPriority)
+        && isValidRiskAssessment(data.riskAssessment)
+        && isValidStatus(data.status)
+        && data.isSampleData is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('assignedTo' in data) || (data.assignedTo is string && data.assignedTo.size() <= 128))
+        && (!('assignedStaffName' in data) || (data.assignedStaffName is string && data.assignedStaffName.size() <= 100))
+        && (!('linkedDuplicateId' in data) || (data.linkedDuplicateId is string && data.linkedDuplicateId.size() <= 64))
+        && (!('aiAnalysis' in data) || isValidAiAnalysis(data.aiAnalysis));
+    }
+
+    function isValidAssignment(data) {
+      return data.keys().hasAll(['assignmentId', 'reportId', 'assignedTo', 'assignedBy', 'status', 'assignedAt'])
+        && data.keys().hasOnly(['assignmentId', 'reportId', 'assignedTo', 'assignedBy', 'status', 'assignedAt'])
+        && isValidId(data.assignmentId)
+        && isValidId(data.reportId)
+        && isValidId(data.assignedTo)
+        && isValidId(data.assignedBy)
+        && isValidStatus(data.status)
+        && data.assignedAt is timestamp;
+    }
+
+    function isValidEvidence(data) {
+      return data.keys().hasAll([
+          'evidenceId', 'reportId', 'reportedBy', 'beforeImage', 'afterImage',
+          'repairNotes', 'uploadedBy', 'uploadedByUid', 'uploadedAt'
+        ])
+        && data.keys().hasOnly([
+          'evidenceId', 'reportId', 'reportedBy', 'beforeImage', 'afterImage',
+          'repairNotes', 'uploadedBy', 'uploadedByUid', 'uploadedAt',
+          'verifiedBy', 'verifiedAt', 'verificationOutcome', 'verificationNotes'
+        ])
+        && isValidId(data.evidenceId)
+        && isValidId(data.reportId)
+        && isValidId(data.reportedBy)
+        && data.beforeImage is string && data.beforeImage.size() <= 300000
+        && data.afterImage is string && data.afterImage.size() <= 300000
+        && data.repairNotes is string && data.repairNotes.size() >= 1 && data.repairNotes.size() <= 1000
+        && data.uploadedBy is string && data.uploadedBy.size() <= 100
+        && isValidId(data.uploadedByUid)
+        && data.uploadedAt is timestamp
+        && (!('verifiedBy' in data) || (data.verifiedBy is string && data.verifiedBy.size() <= 100))
+        && (!('verifiedAt' in data) || data.verifiedAt is timestamp)
+        && (!('verificationOutcome' in data) || (data.verificationOutcome in ['Verified & Resolved', 'Rejected & Reopened', 'More Evidence Required']))
+        && (!('verificationNotes' in data) || (data.verificationNotes is string && data.verificationNotes.size() <= 600));
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['notificationId', 'userId', 'audience', 'title', 'message', 'read', 'createdAt'])
+        && data.keys().hasOnly(['notificationId', 'userId', 'audience', 'title', 'message', 'reportId', 'read', 'createdAt'])
+        && isValidId(data.notificationId)
+        && isValidId(data.userId)
+        && data.audience in ['student', 'staff', 'admin', 'all']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && (!('reportId' in data) || (data.reportId is string && data.reportId.size() <= 64))
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['logId', 'reportId', 'action', 'performedBy', 'performedByUid', 'timestamp'])
+        && data.keys().hasOnly(['logId', 'reportId', 'action', 'performedBy', 'performedByUid', 'timestamp'])
+        && isValidId(data.logId)
+        && isValidId(data.reportId)
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 300
+        && data.performedBy is string && data.performedBy.size() >= 1 && data.performedBy.size() <= 100
+        && isValidId(data.performedByUid)
+        && data.timestamp is timestamp;
+    }
+
+    function isValidCampusConfig(data) {
+      return data.keys().hasAll(['campusName', 'centerLat', 'centerLng', 'zoom', 'isSampleLocation', 'updatedAt'])
+        && data.keys().hasOnly(['campusId', 'campusName', 'address', 'centerLat', 'centerLng', 'zoom', 'isSampleLocation', 'updatedAt'])
+        && (!('campusId' in data) || (isValidId(data.campusId) && data.campusId.size() <= 64))
+        && data.campusName is string && data.campusName.size() >= 1 && data.campusName.size() <= 140
+        && (!('address' in data) || (data.address is string && data.address.size() <= 300))
+        && data.centerLat is number && data.centerLat >= -90 && data.centerLat <= 90
+        && data.centerLng is number && data.centerLng >= -180 && data.centerLng <= 180
+        && data.zoom is number && data.zoom >= 1 && data.zoom <= 22
+        && data.isSampleLocation is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPolygonPoint(pt) {
+      return pt is map
+        && pt.keys().hasAll(['lat', 'lng'])
+        && pt.keys().hasOnly(['lat', 'lng'])
+        && pt.lat is number && pt.lat >= -90 && pt.lat <= 90
+        && pt.lng is number && pt.lng >= -180 && pt.lng <= 180;
+    }
+
+    function isValidOutline(outline) {
+      return outline is list
+        && outline.size() >= 3
+        && outline.size() <= 40
+        && isValidPolygonPoint(outline[0])
+        && isValidPolygonPoint(outline[outline.size() - 1]);
+    }
+
+    function isValidCampusLandmark(data, landmarkId) {
+      return data.keys().hasAll([
+          'landmarkId', 'campusId', 'name', 'type', 'latitude', 'longitude',
+          'verifiedBy', 'verifiedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'landmarkId', 'campusId', 'name', 'type', 'notes', 'latitude', 'longitude',
+          'outline', 'verifiedBy', 'verifiedByUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.landmarkId)
+        && data.landmarkId == landmarkId
+        && isValidId(data.campusId) && data.campusId.size() <= 64
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isValidLandmarkType(data.type)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && data.latitude is number && data.latitude >= -90 && data.latitude <= 90
+        && data.longitude is number && data.longitude >= -180 && data.longitude <= 180
+        && (!('outline' in data) || isValidOutline(data.outline))
+        && data.verifiedBy is string && data.verifiedBy.size() >= 1 && data.verifiedBy.size() <= 100
+        && isValidId(data.verifiedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(userId) && isValidUser(incoming(), userId)
+        && isOwner(userId)
+        && incoming().createdAt == request.time
+        && ((isBootstrappedAdmin() && incoming().role == 'admin') || incoming().role == 'student');
+      allow update: if isVerified() && isValidId(userId) && isValidUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'department', 'name'])) ||
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'department']))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId)
+        && (isAdmin() || isStaff() || existing().reportedBy == request.auth.uid);
+      allow list: if isSignedIn()
+        && (isAdmin() || isStaff() || resource.data.reportedBy == request.auth.uid);
+      allow create: if isVerified() && isValidId(reportId) && isValidReport(incoming())
+        && incoming().reportId == reportId
+        && incoming().reportedBy == request.auth.uid
+        && ('campusId' in incoming())
+        && incoming().status == 'Submitted'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(reportId) && isValidReport(incoming())
+        && incoming().reportId == existing().reportId
+        && incoming().reportedBy == existing().reportedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'finalPriority', 'riskAssessment', 'assignedTo',
+            'assignedStaffName', 'linkedDuplicateId', 'category', 'updatedAt'
+          ])) ||
+          (isStaff()
+            && existing().status != 'Verified & Resolved'
+            && existing().assignedTo == request.auth.uid
+            && incoming().status in ['In Progress', 'Pending Verification']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    match /assignments/{assignmentId} {
+      allow get: if isSignedIn() && isValidId(assignmentId)
+        && (isAdmin() || existing().assignedTo == request.auth.uid);
+      allow list: if isSignedIn()
+        && (isAdmin() || resource.data.assignedTo == request.auth.uid);
+      allow create: if isAdmin() && isValidId(assignmentId) && isValidAssignment(incoming())
+        && incoming().assignmentId == assignmentId
+        && incoming().assignedBy == request.auth.uid
+        && incoming().assignedAt == request.time
+        && exists(/databases/$(database)/documents/reports/$(incoming().reportId));
+      allow update: if isVerified() && isValidId(assignmentId) && isValidAssignment(incoming())
+        && incoming().assignmentId == existing().assignmentId
+        && incoming().reportId == existing().reportId
+        && incoming().assignedBy == existing().assignedBy
+        && incoming().assignedAt == existing().assignedAt
+        && (
+          isAdmin() ||
+          (existing().assignedTo == request.auth.uid
+            && incoming().status in ['In Progress', 'Pending Verification']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+        );
+      allow delete: if isAdmin() && isValidId(assignmentId);
+    }
+
+    match /evidence/{evidenceId} {
+      allow get: if isSignedIn() && isValidId(evidenceId)
+        && (isAdmin() || isStaff() || existing().reportedBy == request.auth.uid);
+      allow list: if isSignedIn()
+        && (isAdmin() || isStaff() || resource.data.reportedBy == request.auth.uid);
+      allow create: if isVerified() && isStaff() && isValidId(evidenceId) && isValidEvidence(incoming())
+        && incoming().evidenceId == evidenceId
+        && incoming().uploadedByUid == request.auth.uid
+        && incoming().uploadedAt == request.time
+        && !('verificationOutcome' in incoming())
+        && !('verifiedBy' in incoming())
+        && !('verifiedAt' in incoming())
+        && exists(/databases/$(database)/documents/reports/$(incoming().reportId));
+      allow update: if isAdmin() && isValidId(evidenceId) && isValidEvidence(incoming())
+        && incoming().evidenceId == existing().evidenceId
+        && incoming().reportId == existing().reportId
+        && incoming().reportedBy == existing().reportedBy
+        && incoming().uploadedByUid == existing().uploadedByUid
+        && incoming().uploadedAt == existing().uploadedAt
+        && incoming().verifiedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'verifiedBy', 'verifiedAt', 'verificationOutcome', 'verificationNotes'
+        ]);
+      allow delete: if isAdmin() && isValidId(evidenceId);
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId)
+        && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn()
+        && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(notificationId) && isValidNotification(incoming())
+        && incoming().notificationId == notificationId
+        && incoming().createdAt == request.time
+        && (isAdmin() || incoming().userId == request.auth.uid);
+      allow update: if isVerified() && isValidId(notificationId) && isValidNotification(incoming())
+        && incoming().notificationId == existing().notificationId
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && existing().userId == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isAdmin() && isValidId(notificationId);
+    }
+
+    match /activityLogs/{logId} {
+      allow get, list: if isSignedIn() && (isAdmin() || isStaff());
+      allow create: if isVerified() && isValidId(logId) && isValidActivityLog(incoming())
+        && incoming().logId == logId
+        && incoming().performedByUid == request.auth.uid
+        && incoming().timestamp == request.time;
+      allow update, delete: if false;
+    }
+
+    match /campusConfig/{configId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isAdmin() && isValidId(configId) && isValidCampusConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    match /campusLandmarks/{landmarkId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(landmarkId) && isValidCampusLandmark(incoming(), landmarkId)
+        && incoming().verifiedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(landmarkId) && isValidCampusLandmark(incoming(), landmarkId)
+        && incoming().landmarkId == existing().landmarkId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'campusId', 'name', 'type', 'notes', 'latitude', 'longitude',
+          'outline', 'verifiedBy', 'verifiedByUid', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(landmarkId);
+    }
+  }
+}

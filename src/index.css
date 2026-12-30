@@ -1,0 +1,130 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  /* Royal Luxury Palette */
+  --color-royal-midnight: #101735;
+  --color-royal-midnight-soft: #18224A;
+  --color-imperial-purple: #51258F;
+  --color-deep-violet: #30145E;
+  --color-champagne-gold: #D4AF67;
+  --color-rich-gold: #B88A35;
+  --color-emerald-teal: #167C80;
+  --color-soft-lavender: #EAE2F5;
+  --color-ivory: #F7F3EA;
+  --color-canvas: #F5F3F8;
+
+  /* Semantic Status Palette */
+  --color-status-low: #15803D;
+  --color-status-medium: #B45309;
+  --color-status-high: #C2410C;
+  --color-status-critical: #991B1B;
+  --color-status-resolved: #167C80;
+
+  /* Typography */
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #F5F3F8;
+    color: #101735;
+  }
+
+  h1, h2, h3, .font-display {
+    text-wrap: balance;
+  }
+
+  button, a {
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Refined Royal Leaflet styling */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background-color: #EAE2F5;
+  z-index: 10;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 12px;
+  background: #F7F3EA;
+  color: #101735;
+  box-shadow: 0 12px 30px -10px rgba(16, 23, 53, 0.28);
+  border: 1px solid rgba(16, 23, 53, 0.1);
+  padding: 0;
+  overflow: hidden;
+}
+
+.leaflet-popup-content {
+  margin: 0 !important;
+  min-width: 240px;
+}
+
+.leaflet-popup-tip {
+  background: #F7F3EA;
+}
+
+.campus-sentinel-issue-pin,
+.campus-sentinel-center-pin,
+.campus-sentinel-landmark-pin,
+.campus-sentinel-official-center,
+.campus-sentinel-landmark,
+.campus-sentinel-draft-pin,
+.campus-sentinel-vertex {
+  background: transparent;
+  border: none;
+}
+
+.leaflet-tooltip.campus-landmark-label {
+  background: rgba(16, 23, 53, 0.9);
+  color: #F7F3EA;
+  border: 1px solid rgba(212, 175, 103, 0.65);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: 0 3px 8px rgba(16, 23, 53, 0.35);
+  white-space: nowrap;
+}
+
+.leaflet-tooltip.campus-landmark-label::before {
+  display: none;
+}
+
+.royal-glass {
+  background: rgba(16, 23, 53, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.royal-hero-scrim {
+  background: linear-gradient(
+    115deg,
+    rgba(16, 23, 53, 0.94) 0%,
+    rgba(48, 20, 94, 0.84) 48%,
+    rgba(16, 23, 53, 0.62) 100%
+  );
+}

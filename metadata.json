@@ -1,0 +1,8 @@
+{
+  "name": "Remix Campus Sentinel AI",
+  "description": "An AI-powered smart campus platform that detects, prioritizes, maps, and tracks infrastructure maintenance issues.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
